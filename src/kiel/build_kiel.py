@@ -73,6 +73,26 @@ RANKED = sorted(DISTRICTS, key=lambda d: -d[4])
 MAX_PRICE = RANKED[0][4]
 
 
+# Schematic position of each Stadtteil on an 8-column tile map (row, column), north at the top.
+# Read off the district map in the report (7.1.4.2); positions are approximate, not to scale.
+TILE_POS = {
+    "Schilksee": (0, 3), "Pries": (1, 3), "Friedrichsort": (1, 4), "Holtenau": (2, 3), "Suchsdorf": (3, 1),
+    "Wik": (3, 3), "Ravensberg": (4, 2), "Blücherplatz": (4, 3), "Düsternbrook": (4, 4),
+    "Neumühlen-Dietrichsdorf": (4, 7), "Mettenhof": (5, 0), "Schreventeich": (5, 2), "Brunswik": (5, 3),
+    "Exerzierplatz": (6, 2), "Damperhof": (6, 3), "Altstadt": (6, 4), "Ellerbek": (6, 6), "Wellingdorf": (6, 7),
+    "Südfriedhof": (7, 2), "Vorstadt": (7, 3), "Gaarden-Ost": (7, 5), "Russee": (8, 0), "Hassee": (8, 1),
+    "Gaarden-Süd und Kronsburg": (8, 3), "Elmschenhagen": (8, 5), "Wellsee": (9, 4),
+}
+TILE_SHORT = {"Neumühlen-Dietrichsdorf": "Neumühlen-D.", "Gaarden-Süd und Kronsburg": "Gaarden-Süd"}
+BUCKETS = [(4000, "b5", "ab 4.000 €"), (3500, "b4", "3.500 bis 3.999 €"), (3000, "b3", "3.000 bis 3.499 €"),
+           (2500, "b2", "2.500 bis 2.999 €"), (0, "b1", "unter 2.500 €")]
+DEFAULT_DISTRICT = "Holtenau"
+
+
+def bucket(price):
+    return next(cls for limit, cls, _ in BUCKETS if price >= limit)
+
+
 def layout(title, description, body):
     return f"""<!DOCTYPE html>
 <html lang="de">
@@ -82,18 +102,17 @@ def layout(title, description, body):
 <meta name="robots" content="noindex, nofollow">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(description)}">
-<link rel="stylesheet" href="/assets/fonts.css">
 <link rel="stylesheet" href="{BASE}/kiel.css">
 </head>
 <body>
 <p class="preview">Vorschau für Starke.Immobilien. Entwurf von Moritz Hofmann, nicht öffentlich verlinkt.</p>
 <header class="top">
-  <a class="brand" href="{BASE}/">Immobilienpreise Kiel</a>
+  <a class="brand" href="{BASE}/"><img src="{BASE}/img/starke-logo.png" alt="Starke.Immobilien" width="81" height="54"><span>Immobilienpreise Kiel</span></a>
   <nav aria-label="Seitenbereiche">
     <a href="{BASE}/#stadtteile">Stadtteile</a>
     <a href="{BASE}/#haeuser">Häuser</a>
     <a href="{BASE}/#entwicklung">Entwicklung</a>
-    <a class="cta" href="{VALUATION_URL}">Wert ermitteln</a>
+    <a class="pill lime" href="{VALUATION_URL}">Wert ermitteln</a>
   </nav>
 </header>
 <main>
@@ -104,28 +123,118 @@ def layout(title, description, body):
   <p>{SOURCE_SHORT} (Berichtsjahr 2025) und Zusätzliche Immobilienmarktinformationen 1. Halbjahr 2026. Beide Berichte stehen <a href="{REPORT_URL}">beim Gutachterausschuss</a> zum Abruf bereit.</p>
   <p>Diese Vorschau liegt auf hofmannmoritz.com. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p>
 </footer>
+<script>{MAP_JS}</script>
 </body>
 </html>
 """
 
 
-def valuation_block():
-    return f"""<section class="actions" id="wertermittlung">
-  <div class="action">
-    <h2>Was ist Ihre Immobilie wert?</h2>
-    <p>Die Zahlen auf dieser Seite sind Durchschnitte aus Kaufverträgen. Lage im Haus, Zustand und Grundriss verschieben den Preis Ihrer Immobilie nach oben oder unten.</p>
-    <a class="btn" href="{VALUATION_URL}">Wert online ermitteln</a>
-    <p class="small">Kostenlos, mit Ergebnis sofort. Die Wertermittlung läuft auf starke.immobilien.</p>
+# One script for every page: the Stadtteil select in the hero, the tile map, the newsletter stub.
+MAP_JS = """
+(function () {
+  var pick = document.getElementById('stadtteil-wahl');
+  if (pick) {
+    pick.form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (pick.value) { location.href = pick.value; }
+    });
+  }
+  var tiles = document.querySelectorAll('.tile');
+  var card = document.getElementById('auswahl');
+  function show(tile) {
+    tiles.forEach(function (t) { t.setAttribute('aria-pressed', t === tile ? 'true' : 'false'); });
+    var d = tile.dataset;
+    card.querySelector('[data-f=name]').textContent = d.name;
+    card.querySelector('[data-f=price]').textContent = d.price + ' €';
+    card.querySelector('[data-f=facts]').textContent = 'je m², Platz ' + d.rank + ' von ' + tiles.length + ', aus ' + d.sales + ' Verkäufen.';
+    var more = card.querySelector('[data-f=more]');
+    more.textContent = 'Mehr zu ' + d.name;
+    more.href = d.url;
+    card.querySelector('[data-f=few]').hidden = Number(d.sales) >= Number(card.dataset.few);
+  }
+  tiles.forEach(function (t) { t.addEventListener('click', function () { show(t); }); });
+  var form = document.getElementById('signup');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      document.getElementById('signup-note').hidden = false;
+    });
+  }
+})();
+"""
+
+
+def district_map(selected, heading):
+    """Tile map of all districts plus the card for the selected one. Tiles are buttons: a click fills the card."""
+    tiles = []
+    for name, sales, built, area, price in DISTRICTS:
+        row, col = TILE_POS[name]
+        rank = RANKED.index((name, sales, built, area, price)) + 1
+        pressed = "true" if name == selected else "false"
+        tiles.append(
+            f'<button type="button" class="tile {bucket(price)}" style="grid-row:{row + 1};grid-column:{col + 1}" aria-pressed="{pressed}" '
+            f'data-name="{html.escape(name)}" data-price="{eur(price)}" data-rank="{rank}" data-sales="{sales}" data-url="{district_url(name)}">'
+            f'<span>{html.escape(TILE_SHORT.get(name, name))}</span><b>{eur(price)}</b></button>')
+    legend = "".join(f'<li><i class="{cls}"></i>{label}</li>' for _, cls, label in reversed(BUCKETS))
+    name, sales, built, area, price = next(d for d in DISTRICTS if d[0] == selected)
+    rank = RANKED.index((name, sales, built, area, price)) + 1
+    few_hidden = "" if sales < FEW_SALES else " hidden"
+    return f"""<section id="stadtteile" class="mapsection">
+  <div class="intro">
+    {heading}
+    <p>Durchschnittlicher Kaufpreis je Quadratmeter für weiterverkaufte Eigentumswohnungen im Jahr 2025. Tippen Sie auf einen Stadtteil.</p>
   </div>
-  <div class="action alt">
+  <div class="maprow">
+    <div class="mapcol">
+      <div class="mapscroll"><div class="tilemap">
+{chr(10).join(tiles)}
+        <span class="foerde" aria-hidden="true">KIELER FÖRDE</span>
+      </div></div>
+      <p class="small">Schematische Lage der Stadtteile, nicht maßstäblich. Norden ist oben. Auf dem Handy lässt sich die Karte seitlich verschieben.</p>
+    </div>
+    <aside class="pickcol">
+      <div class="pick" id="auswahl" data-few="{FEW_SALES}" aria-live="polite">
+        <span class="eyebrow">Ausgewählt</span>
+        <strong data-f="name">{html.escape(name)}</strong>
+        <b data-f="price">{eur(price)} €</b>
+        <span data-f="facts">je m², Platz {rank} von {len(RANKED)}, aus {sales} Verkäufen.</span>
+        <span class="warn" data-f="few"{few_hidden}>Wenige Verkäufe: Eine einzelne Wohnung kann diesen Wert stark verschieben.</span>
+        <a data-f="more" href="{district_url(name)}">Mehr zu {html.escape(name)}</a>
+        <a class="pill blue" href="{VALUATION_URL}">Wohnungswert ermitteln</a>
+      </div>
+      <ul class="legend">{legend}</ul>
+    </aside>
+  </div>
+</section>"""
+
+
+def broker_block():
+    return f"""<section class="band grey">
+  <div class="broker">
+    <img src="{BASE}/img/starke-buero.jpg" alt="Im Büro von Starke.Immobilien" width="1024" height="683" loading="lazy">
+    <div>
+      <h2>Der Durchschnitt ist nicht Ihr Haus.</h2>
+      <p>Lage, Zustand und Grundriss verschieben den Preis nach oben oder unten. Christiane Starke ermittelt den Wert Ihrer Immobilie. Beratung und Service sind für Eigentümer bis zum Verkauf kostenlos.</p>
+      <div class="buttons">
+        <a class="pill blue" href="{VALUATION_URL}">Wert online ermitteln</a>
+        <a class="pill ghost" href="https://starke.immobilien/kontakt/">Kontakt aufnehmen</a>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+
+def signup_block():
+    return """<section class="signuprow">
+  <div>
     <h2>Preis-Update Kiel</h2>
-    <p>Der Gutachterausschuss veröffentlicht zweimal im Jahr neue Zahlen. Sie bekommen sie als kurze E-Mail, sobald sie da sind.</p>
-    <form class="signup" onsubmit="event.preventDefault();document.getElementById('signup-note').hidden=false;">
-      <label for="signup-mail">E-Mail-Adresse</label>
-      <div class="row"><input id="signup-mail" type="email" placeholder="name@beispiel.de" autocomplete="email"><button type="submit">Anmelden</button></div>
-    </form>
-    <p class="small" id="signup-note" hidden>In der Vorschau ist die Anmeldung noch nicht aktiv. Es wurde nichts gespeichert.</p>
+    <p>Der Gutachterausschuss veröffentlicht zweimal im Jahr neue Zahlen. Sie bekommen sie als kurze E-Mail.</p>
   </div>
+  <form id="signup">
+    <label for="signup-mail">E-Mail-Adresse</label>
+    <div class="row"><input id="signup-mail" type="email" placeholder="name@beispiel.de" autocomplete="email"><button type="submit" class="pill lime">Anmelden</button></div>
+    <p class="small" id="signup-note" hidden>In der Vorschau ist die Anmeldung noch nicht aktiv. Es wurde nichts gespeichert.</p>
+  </form>
 </section>"""
 
 
@@ -197,19 +306,31 @@ document.querySelectorAll('#stadtteil-tabelle th button').forEach(function (btn,
 
 def index_page():
     head = "".join(f'<th class="num">{c}</th>' for c in HOUSE_CLASSES)
-    body = f"""<section class="hero">
-  <h1>Was kosten Wohnungen und Häuser in Kiel?</h1>
-  <p class="lead">Preise aus echten Kaufverträgen, ausgewertet vom Gutachterausschuss der Landeshauptstadt Kiel. Für 26 Stadtteile, mit Stand und Quelle.</p>
-  <div class="figures">
-    <div><b>2.900 €/m²</b><span>Eigentumswohnung, Weiterverkauf, 60-100 m²</span><small>1. Halbjahr 2026, 4 % über dem Jahresmittel 2025</small></div>
-    <div><b>3.300 €/m²</b><span>Ein- und Zweifamilienhaus, Reihenhaus</span><small>1. Halbjahr 2026, 1 % über dem Jahresmittel 2025</small></div>
-    <div><b>2.019</b><span>Kaufverträge in Kiel im Jahr 2025</span><small>rund 10 % mehr als 2024</small></div>
+    options = "".join(f'<option value="{district_url(d[0])}">{html.escape(d[0])}</option>' for d in sorted(DISTRICTS))
+    body = f"""<section class="band blue hero">
+  <div class="heroin">
+    <div class="herotext">
+      <h1>Was kostet der Quadratmeter in Ihrem Stadtteil?</h1>
+      <p class="lead">Preise aus echten Kaufverträgen für 26 Kieler Stadtteile, ausgewertet vom Gutachterausschuss der Stadt.</p>
+      <form class="finder">
+        <label for="stadtteil-wahl">Ihr Stadtteil</label>
+        <div class="row"><select id="stadtteil-wahl"><option value="">Stadtteil wählen</option>{options}</select><button type="submit" class="pill blue">Preis anzeigen</button></div>
+      </form>
+    </div>
+    <div class="citycard">
+      <span class="eyebrow">Kiel gesamt, 1. Halbjahr 2026</span>
+      <div><b>2.900 €</b><span>je m² Eigentumswohnung (60-100 m², Weiterverkauf), 4 % über dem Jahresmittel 2025</span></div>
+      <hr>
+      <div><b>3.300 €</b><span>je m² Ein- und Zweifamilienhaus oder Reihenhaus, 1 % über dem Jahresmittel 2025</span></div>
+    </div>
   </div>
 </section>
 
-<section id="stadtteile">
-  <h2>Wohnungspreise nach Stadtteil</h2>
-  <p>Durchschnittlicher Kaufpreis je Quadratmeter Wohnfläche für weiterverkaufte Eigentumswohnungen im Jahr 2025. Ein Klick auf die Spaltenüberschrift sortiert die Tabelle.</p>
+{district_map(DEFAULT_DISTRICT, "<h2>Wohnungspreise nach Stadtteil</h2>")}
+
+<section id="tabelle">
+  <h2>Alle 26 Stadtteile als Tabelle</h2>
+  <p>Ein Klick auf die Spaltenüberschrift sortiert die Tabelle.</p>
   <div class="tablewrap">
   <table id="stadtteil-tabelle">
     <thead><tr>
@@ -250,13 +371,9 @@ def index_page():
   </figure>
 </section>
 
-{valuation_block()}
+{broker_block()}
 
-<section class="about">
-  <h2>Wer hinter dieser Seite steht</h2>
-  <p>Christiane Starke vermittelt mit Starke.Immobilien Häuser und Wohnungen in Kiel und Umgebung. Beratung und Service sind für Eigentümer bis zum Verkauf kostenlos.</p>
-  <p><a href="https://www.starke.immobilien">Zu Starke.Immobilien</a></p>
-</section>
+{signup_block()}
 {SORT_JS}"""
     return layout("Immobilienpreise Kiel 2026: Preise je Stadtteil",
                   "Kaufpreise für Wohnungen und Häuser in Kiel nach Stadtteil, aus dem Immobilienmarktbericht 2026 des Gutachterausschusses.", body)
@@ -266,48 +383,42 @@ def district_page(d):
     name, sales, built, area, price = d
     rank = RANKED.index(d) + 1
     total = round(price * area, -3)
-    few = (f'<p class="warn">Dieser Wert beruht auf nur {sales} Verkäufen. Eine einzelne Wohnung kann ihn stark verschieben.</p>'
+    few = (f'<p class="herowarn">Dieser Wert beruht auf nur {sales} Verkäufen. Eine einzelne Wohnung kann ihn stark verschieben.</p>'
            if sales < FEW_SALES else "")
-    neighbours = []
-    for other in RANKED[max(0, rank - 3):rank + 2]:
-        cls = ' class="self"' if other is d else ""
-        neighbours.append(
-            f'<li{cls}><a href="{district_url(other[0])}">{html.escape(other[0])}</a>'
-            f'<span class="bar" style="--w:{other[4] / MAX_PRICE * 100:.0f}%"></span><b>{eur(other[4])} €</b></li>')
-    body = f"""<section class="hero">
-  <p class="crumb"><a href="{BASE}/#stadtteile">Alle Stadtteile</a></p>
-  <h1>Wohnungspreise in {html.escape(name)}</h1>
-  <div class="figures">
-    <div><b>{eur(price)} €/m²</b><span>Eigentumswohnung, Weiterverkauf</span><small>Durchschnitt 2025</small></div>
-    <div><b>Platz {rank} von {len(RANKED)}</b><span>unter den Kieler Stadtteilen mit Preisangabe</span><small>Platz 1 ist der teuerste</small></div>
-    <div><b>{sales}</b><span>ausgewertete Verkäufe 2025</span><small>Ø {area} m² Wohnfläche, Ø Baujahr {built}</small></div>
+    body = f"""<section class="band blue hero">
+  <div class="heroin">
+    <div class="herotext">
+      <p class="crumb"><a href="{BASE}/#stadtteile">Alle Stadtteile</a></p>
+      <h1>Wohnungspreise in {html.escape(name)}</h1>
+      <p class="lead">Die verkauften Wohnungen hatten im Schnitt {area} m². Bei {eur(price)} € je m² sind das rund {eur(int(total))} € je Wohnung. Das ist ein Rechenbeispiel aus den beiden Durchschnittswerten, kein Preis für eine bestimmte Wohnung.</p>
+      {few}
+    </div>
+    <div class="citycard">
+      <span class="eyebrow">{html.escape(name)}, Durchschnitt 2025</span>
+      <div><b>{eur(price)} €</b><span>je m² Eigentumswohnung, Weiterverkauf</span></div>
+      <hr>
+      <div class="facts"><span><strong>Platz {rank} von {len(RANKED)}</strong> unter den Kieler Stadtteilen, Platz 1 ist der teuerste</span><span><strong>{sales} Verkäufe</strong> ausgewertet, Ø Baujahr {built}</span></div>
+    </div>
   </div>
-  {few}
 </section>
 
-<section>
-  <h2>Was das in Euro heißt</h2>
-  <p>Die verkauften Wohnungen in {html.escape(name)} hatten im Schnitt {area} m². Bei {eur(price)} € je m² sind das rund {eur(int(total))} € je Wohnung. Das ist ein Rechenbeispiel aus den beiden Durchschnittswerten, kein Preis für eine bestimmte Wohnung.</p>
-</section>
+{district_map(name, "<h2>" + html.escape(name) + " im Vergleich</h2>")}
 
-<section>
-  <h2>Im Vergleich</h2>
-  <ul class="compare">
-{chr(10).join(neighbours)}
-  </ul>
-  <p class="small">{SOURCE_SHORT}, Abschnitt 7.1.4. Stadtweit lag der Durchschnitt für Wohnungen mit 60-100 m² im 1. Halbjahr 2026 bei rund 2.900 € je m².</p>
-</section>
+{broker_block()}
 
-{valuation_block()}"""
+{signup_block()}"""
     return layout(f"Wohnungspreise {name} (Kiel): {eur(price)} € je m²",
                   f"Durchschnittlicher Kaufpreis für Eigentumswohnungen in Kiel-{name} im Jahr 2025, aus dem Immobilienmarktbericht des Gutachterausschusses.", body)
 
 
 def main():
-    if (OUT / "stadtteil").exists():
-        shutil.rmtree(OUT / "stadtteil")
-    OUT.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(pathlib.Path(__file__).with_name("kiel.css"), OUT / "kiel.css")
+    src = pathlib.Path(__file__).parent
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
+    shutil.copyfile(src / "kiel.css", OUT / "kiel.css")
+    for folder in ("img", "fonts"):
+        shutil.copytree(src / folder, OUT / folder)
     (OUT / "index.html").write_text(index_page(), encoding="utf-8")
     for d in DISTRICTS:
         target = OUT / "stadtteil" / slug(d[0])
