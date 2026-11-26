@@ -1,0 +1,106 @@
+/* Preview of immobilienpreise-kiel.de. One reading column, figures first, tables scroll on phones. */
+:root {
+  --paper: #f3f6f6;
+  --surface: #ffffff;
+  --ink: #12263a;
+  --muted: #56687a;
+  --line: #d3dcdf;
+  --fjord: #1d5f8a;
+  --fjord-soft: #e3eef5;
+  --buoy: #c8442b;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+a { color: var(--fjord); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--buoy); outline-offset: 2px; }
+h1, h2 { font-family: var(--display); font-weight: 700; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.9rem); }
+h2 { font-size: 1.5rem; }
+p { margin: 0; max-width: 68ch; }
+.small { font-size: 0.86rem; color: var(--muted); }
+
+.preview { max-width: none; background: var(--ink); color: var(--paper); font-size: 0.85rem; text-align: center; padding: 6px 16px; }
+.top { max-width: 1040px; margin: 0 auto; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 1.2rem; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 0.95rem; }
+.top nav a { color: var(--ink); text-decoration: none; }
+.top nav a:hover { text-decoration: underline; }
+.top nav a.cta, .btn, .signup button {
+  background: var(--buoy); color: #fff; font-weight: 600; text-decoration: none;
+  padding: 9px 18px; border-radius: 4px; border: 0; font: inherit; font-weight: 600; cursor: pointer;
+}
+.btn { align-self: flex-start; display: inline-block; }
+
+main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 64px; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 16px; }
+.hero { gap: 20px; border-top: 3px solid var(--ink); padding-top: 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+.crumb { font-size: 0.9rem; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.figures > div { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--fjord); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+.figures b { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.figures small { color: var(--muted); font-size: 0.85rem; }
+.warn { border-left: 4px solid var(--buoy); padding: 4px 0 4px 12px; font-size: 0.95rem; }
+
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-variant-numeric: tabular-nums; font-size: 0.96rem; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+th button { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+th button::after { content: " ↕"; opacity: 0.45; }
+th button[data-dir="asc"]::after { content: " ↑"; opacity: 1; }
+th button[data-dir="desc"]::after { content: " ↓"; opacity: 1; }
+.num { text-align: right; }
+td.num:nth-child(2) { position: relative; min-width: 190px; }
+.bar { position: absolute; left: 14px; top: 50%; height: 10px; margin-top: -5px; background: var(--fjord-soft); border-right: 3px solid var(--fjord); border-radius: 2px; }
+td.num:nth-child(2) .bar { width: calc(var(--w) * 0.55); }
+.few { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--buoy); border: 1px solid var(--buoy); border-radius: 3px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+
+.chart { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.chart svg { width: 100%; height: auto; max-width: 720px; }
+.chart figcaption { font-size: 0.86rem; color: var(--muted); max-width: 80ch; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.axis { fill: var(--muted); font-size: 12px; font-family: var(--body); }
+.line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.line.flats { stroke: var(--fjord); } .line.houses { stroke: var(--buoy); }
+.dot.flats { fill: var(--fjord); } .dot.houses { fill: var(--buoy); }
+.end { font-size: 13px; font-weight: 600; font-family: var(--body); }
+.end.flats { fill: var(--fjord); } .end.houses { fill: var(--buoy); }
+
+.compare { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.compare li { display: grid; grid-template-columns: minmax(120px, 1.1fr) 2fr auto; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.compare li:last-child { border-bottom: 0; }
+.compare li.self { background: var(--fjord-soft); font-weight: 600; }
+.compare .bar { position: static; margin: 0; width: var(--w); max-width: 100%; }
+.compare li.self .bar { background: var(--fjord); }
+.nodata { color: var(--muted); font-size: 0.86rem; }
+
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.action { background: var(--ink); color: var(--paper); border-radius: 8px; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; }
+.action .small { color: #b8c6d1; }
+.action.alt { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.action.alt .small { color: var(--muted); }
+.signup { display: flex; flex-direction: column; gap: 6px; }
+.signup label { font-size: 0.86rem; font-weight: 600; }
+.signup .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.signup input { flex: 1 1 180px; min-width: 0; font: inherit; padding: 9px 12px; border: 1px solid var(--muted); border-radius: 4px; background: #fff; color: var(--ink); }
+.signup button { background: var(--fjord); }
+.about { border-top: 1px solid var(--line); padding-top: 28px; }
+
+.foot { max-width: 1040px; margin: 0 auto; padding: 24px 20px 48px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 0.86rem; color: var(--muted); }
+.foot p { max-width: 90ch; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Phones: the district table keeps name, price and sales on screen without sideways scrolling. */
+@media (max-width: 600px) {
+  #stadtteil-tabelle { min-width: 0; }
+  #stadtteil-tabelle th:nth-child(n+4), #stadtteil-tabelle td:nth-child(n+4), #stadtteil-tabelle .bar { display: none; }
+  #stadtteil-tabelle td.num:nth-child(2) { min-width: 0; }
+  #stadtteil-tabelle td:first-child { white-space: normal; }
+  #stadtteil-tabelle .few { display: table; margin: 2px 0 0; }
+  th, td { padding: 9px 10px; }
+}

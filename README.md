@@ -14,3 +14,13 @@ English at `/en/`. Static files on GitHub Pages, behind Cloudflare.
   in the HTML as reversed base64 and filled in by `assets/site.js`.
 - `id/` keeps the redirect for hofmannmoritz.id.
 - Domains: Cloudflare workers, script `~/.claude/scripts/cloudflare/hofmannmoritz-redirect.py`.
+
+## Preview: immobilienpreise-kiel.de
+
+`vorschau/immobilienpreise-kiel/` is a preview of a price page for Starke.Immobilien (Kiel),
+not linked from the site and marked `noindex`. `python3 src/kiel/build_kiel.py` writes the
+overview and one page per Stadtteil from the data at the top of that script; styles are in
+`src/kiel/kiel.css`. All figures are copied from the Immobilienmarktbericht 2026 of the
+Gutachterausschuss Kiel (Berichtsjahr 2025) and its half-year note for 2026. The report allows
+non-commercial excerpts with source and a specimen copy; before the page goes live on her own
+domain the Gutachterausschuss has to agree in writing. The newsletter form does nothing yet.
